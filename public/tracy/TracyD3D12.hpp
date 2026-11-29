@@ -564,6 +564,7 @@ namespace tracy
         D3D12QueueCtx* m_ctx = nullptr;
         ID3D12GraphicsCommandList* m_cmdList = nullptr;
         uint32_t m_queryId = 0;
+        uint32_t m_thread = 0;
 
         tracy_force_inline void WriteQueueItem(const SourceLocationData* srcLocation, int32_t callstackDepth, uint32_t sourceLine, const char* sourceFile, size_t sourceFileLen, const char* functionName, size_t functionNameLen, const char* zoneName, size_t zoneNameLen)
         {
@@ -627,6 +628,7 @@ namespace tracy
 
             m_queryId = m_ctx->NextQueryId();
             m_cmdList->EndQuery(m_ctx->m_queryHeap, D3D12_QUERY_TYPE_TIMESTAMP, m_queryId);
+            m_thread = GetThreadHandle();
         }
 
     public:
@@ -667,7 +669,7 @@ namespace tracy
                 auto* item = Profiler::QueueSerial();
                 MemWrite(&item->hdr.type, QueueType::GpuZoneEndSerial);
                 MemWrite(&item->gpuZoneEnd.cpuTime, Profiler::GetTime());
-                MemWrite(&item->gpuZoneEnd.thread, GetThreadHandle());
+                MemWrite(&item->gpuZoneEnd.thread, m_thread);
                 MemWrite(&item->gpuZoneEnd.queryId, static_cast<uint16_t>(queryId));
                 MemWrite( &item->gpuZoneEnd.context, static_cast<uint8_t>(m_ctx->GetId()) );
                 Profiler::QueueSerialFinish();

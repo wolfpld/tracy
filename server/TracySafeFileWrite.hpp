@@ -32,6 +32,7 @@ public:
 
     bool Commit()
     {
+        m_file->Close();
         std::error_code ec;
         std::filesystem::rename( m_tmp, m_final, ec );
         return !ec;

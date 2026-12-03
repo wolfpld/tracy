@@ -146,8 +146,7 @@ public:
 
     ~FileWrite()
     {
-        Finish();
-        fclose( m_file );
+        Close();
     }
 
     void Finish()
@@ -163,6 +162,14 @@ public:
         for( auto& v : m_streams ) v->thread.join();
         fflush( m_file );
         m_streams.clear();
+    }
+
+    void Close()
+    {
+        if( m_file == nullptr ) return;
+        Finish();
+        fclose( m_file );
+        m_file = nullptr;
     }
 
     tracy_force_inline void Write( const void* ptr, size_t size )

@@ -217,7 +217,7 @@ void tracyEmitMemAlloc(const char* name, const void* ptr, size_t size, TracyTime
     if (compile_time_condition<sizeof(size) == 4>::value)
     {
         memcpy(&item->memAlloc.size, &size, 4);
-        memset(&item->memAlloc.size + 4, 0, 2);
+        memset(((char *)&item->memAlloc.size) + 4, 0, 2);
     }
     else
     {

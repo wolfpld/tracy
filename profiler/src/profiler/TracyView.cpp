@@ -779,12 +779,20 @@ bool View::DrawImpl()
     {
         m_saveThread.join();
         m_saveThreadState.store( SaveThreadState::Inert, std::memory_order_release );
-        const auto src = m_srcFileBytes.load( std::memory_order_relaxed );
-        const auto dst = m_dstFileBytes.load( std::memory_order_relaxed );
         m_notificationTime = 4;
-        char buf[1024];
-        sprintf( buf, "Trace size %s (%.2f%% ratio)", MemSizeToString( dst ), 100.f * dst / src );
-        m_notificationText = buf;
+        if( !m_saveError.empty() )
+        {
+            m_notificationText = m_saveError;
+            m_saveError.clear();
+        }
+        else
+        {
+            const auto src = m_srcFileBytes.load( std::memory_order_relaxed );
+            const auto dst = m_dstFileBytes.load( std::memory_order_relaxed );
+            char buf[1024];
+            sprintf( buf, "Trace size %s (%.2f%% ratio)", MemSizeToString( dst ), 100.f * dst / src );
+            m_notificationText = buf;
+        }
         m_acb();
     }
 
@@ -1528,14 +1536,20 @@ bool View::Save( const char* fn, FileCompression comp, int zlevel, bool buildDic
     m_userData.StateShouldBePreserved();
     m_userData.SetFilePath( fn );
     m_saveThreadState.store( SaveThreadState::Saving, std::memory_order_relaxed );
-    m_saveThread = std::thread( [this, f{std::move( f )}, buildDict] {
+    std::string filename( fn );
+    m_saveThread = std::thread( [this, f{std::move( f )}, buildDict, filename{ std::move( filename ) } ] {
         Worker::MainThreadDataLockGuard lock = m_worker.ObtainLockForMainThread();
         m_worker.Write( f->File(), buildDict );
         f->File().Finish();
         const auto stats = f->GetCompressionStatistics();
         m_srcFileBytes.store( stats.first, std::memory_order_relaxed );
         m_dstFileBytes.store( stats.second, std::memory_order_relaxed );
-        f->Commit();
+        if( !f->Commit() )
+        {
+            char buf[1024];
+            snprintf( buf, sizeof( buf ), "Could not rename %s.tmp to %s. The trace was saved as %s.tmp.", filename.c_str(), filename.c_str(), filename.c_str() );
+            m_saveError = buf;
+        }
         m_saveThreadState.store( SaveThreadState::NeedsJoin, std::memory_order_release );
     } );
 

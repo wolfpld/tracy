@@ -18,8 +18,9 @@ namespace tracy
 template<typename T>
 tracy_force_inline T MemRead( const TracyUnaligned T* ptr )
 {
+    static_assert( std::is_trivially_copyable<T>::value );
     T val;
-    memcpy( &val, ptr, sizeof( T ) );
+    memcpy( &val, (const void*)ptr, sizeof( T ) );
     return val;
 }
 

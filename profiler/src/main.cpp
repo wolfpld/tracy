@@ -881,6 +881,10 @@ static void DrawContents()
                 tracy::OpenWebpage( "https://github.com/wolfpld/tracy" );
             }
             ImGui::Separator();
+            if( ImGui::Selectable( ICON_FA_VIDEO " Stop guessing, start profiling – Clément Grégoire – Ubuntu Summit 26.10" ) )
+            {
+                tracy::OpenWebpage( "https://youtu.be/watch?v=wUf3BbBAaZs" );
+            }
             if( ImGui::Selectable( ICON_FA_VIDEO " Performance profiling Mutter, GNOME Shell & apps with Tracy – Ivan Molodetskikh – GUADEC 2026" ) )
             {
                 tracy::OpenWebpage( "https://youtu.be/KFp3iCdlP7c" );

@@ -6,6 +6,7 @@ vx.xx.x (2026-xx-xx)
 --------------------
 
 - The trace Compare window can now show/compare GPU zones.
+- Profiler UI now allow plots to be displayed in log-scale.
 
 v0.15.0 (2026-11-05)
 --------------------

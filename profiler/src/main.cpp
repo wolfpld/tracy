@@ -1182,6 +1182,7 @@ static void DrawContents()
                         ImGui::Separator();
                     }
                     tracy::TextFocused( "IP:", v->address.c_str() );
+                    tracy::TextFocused( "Process:", v->procName.c_str() );
                     tracy::TextFocused( "Port:", portstr );
                     if( v->pid != 0 )
                     {

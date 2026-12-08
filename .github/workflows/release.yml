@@ -40,6 +40,12 @@ jobs:
         VERSION_NO_V="${VERSION#v}"
         cd windows
         zip -r ../windows-$VERSION_NO_V.zip .
+    - name: Create versioned Windows ARM64 zip
+      run: |
+        VERSION="${{ github.event.release.tag_name }}"
+        VERSION_NO_V="${VERSION#v}"
+        cd windows-arm64
+        zip -r ../windows-arm64-$VERSION_NO_V.zip .
     - name: Create versioned macOS zip
       run: |
         VERSION="${{ github.event.release.tag_name }}"

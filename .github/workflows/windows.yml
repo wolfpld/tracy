@@ -21,7 +21,16 @@ env:
 
 jobs:
   build-windows:
-    runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            arch: x64
+            artifact: windows
+          - os: windows-11-arm
+            arch: arm64
+            artifact: windows-arm64
+    runs-on: ${{ matrix.os }}
     steps:
     - uses: actions/checkout@v4
     - name: Cache CPM packages
@@ -45,36 +54,38 @@ jobs:
         CCACHE_DISABLE: '1'
       run: |
         $vs = & "C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-        foreach ($line in & cmd /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" x64 && set") {
+        foreach ($line in & cmd /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" ${{ matrix.arch }} && set") {
           if ($line -match '^([^=]+)=(.*)$') { [Environment]::SetEnvironmentVariable($matches[1], $matches[2], 'Process') }
         }
         meson setup -Dtracy_enable=true build-meson
         meson compile -C build-meson
     - name: Test application
       uses: ./.github/actions/test-tracy
+      with:
+        extra_cmake_flags: -A ${{ matrix.arch }}
     - name: Build profiler
       run: |
-        cmake -B profiler/build -S profiler -DCMAKE_BUILD_TYPE=Release -DGIT_REV=${{ github.sha }}
+        cmake -B profiler/build -S profiler -A ${{ matrix.arch }} -DCMAKE_BUILD_TYPE=Release -DGIT_REV=${{ github.sha }}
         cmake --build profiler/build --parallel 2 --config Release
     - name: Build update
       run: |
-        cmake -B update/build -S update -DCMAKE_BUILD_TYPE=Release -DGIT_REV=${{ github.sha }}
+        cmake -B update/build -S update -A ${{ matrix.arch }} -DCMAKE_BUILD_TYPE=Release -DGIT_REV=${{ github.sha }}
         cmake --build update/build --parallel --config Release
     - name: Build capture
       run: |
-        cmake -B capture/build -S capture -DCMAKE_BUILD_TYPE=Release -DGIT_REV=${{ github.sha }}
+        cmake -B capture/build -S capture -A ${{ matrix.arch }} -DCMAKE_BUILD_TYPE=Release -DGIT_REV=${{ github.sha }}
         cmake --build capture/build --parallel --config Release
     - name: Build csvexport
       run: |
-        cmake -B csvexport/build -S csvexport -DCMAKE_BUILD_TYPE=Release -DGIT_REV=${{ github.sha }}
+        cmake -B csvexport/build -S csvexport -A ${{ matrix.arch }} -DCMAKE_BUILD_TYPE=Release -DGIT_REV=${{ github.sha }}
         cmake --build csvexport/build --parallel --config Release
     - name: Build import
       run: |
-        cmake -B import/build -S import -DCMAKE_BUILD_TYPE=Release -DGIT_REV=${{ github.sha }}
+        cmake -B import/build -S import -A ${{ matrix.arch }} -DCMAKE_BUILD_TYPE=Release -DGIT_REV=${{ github.sha }}
         cmake --build import/build --parallel --config Release
     - name: Build merge
       run: |
-        cmake -B merge/build -S merge -DCMAKE_BUILD_TYPE=Release -DGIT_REV=${{ github.sha }}
+        cmake -B merge/build -S merge -A ${{ matrix.arch }} -DCMAKE_BUILD_TYPE=Release -DGIT_REV=${{ github.sha }}
         cmake --build merge/build --parallel --config Release
     - name: Package artifacts
       run: |
@@ -89,5 +100,5 @@ jobs:
         copy merge\build\Release\tracy-merge.exe bin
     - uses: actions/upload-artifact@v4
       with:
-        name: windows
+        name: ${{ matrix.artifact }}
         path: bin

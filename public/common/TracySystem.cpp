@@ -106,8 +106,7 @@ TRACY_API uint32_t GetThreadHandleImpl()
     // In an RTP, TASK_ID is a 32-bit object handle.
     return (uint32_t)(uintptr_t)taskIdSelf();
 #elif defined __EMSCRIPTEN__
-    // Not supported, but let it compile.
-    return 0;
+    return (uint32_t)gettid();
 #else
     // To add support for a platform, retrieve and return the kernel thread identifier here.
     //

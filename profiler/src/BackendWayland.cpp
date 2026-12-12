@@ -497,8 +497,17 @@ static void KeyboardModifiers( void*, struct wl_keyboard* kbd, uint32_t serial, 
 
 static void KeyboardRepeatInfo( void*, struct wl_keyboard* kbd, int32_t rate, int32_t delay )
 {
-    s_keyRepeatRate = 1000000 / rate;
-    s_keyRepeatDelay = delay * 1000;
+    if( rate > 0 )
+    {
+        s_keyRepeatRate = 1000000 / rate;
+        s_keyRepeatDelay = delay * 1000;
+    }
+    else
+    {
+        s_keyRepeatRate = 0;
+        s_keyRepeatDelay = 0;
+        s_keyRepeat.active = false;
+    }
 }
 
 constexpr struct wl_keyboard_listener keyboardListener = {
@@ -1215,7 +1224,7 @@ void Backend::NewFrame( int& w, int& h )
     io.DeltaTime = std::min( 0.1f, ( time - s_time ) / 1000000.f );
     s_time = time;
 
-    if( s_keyRepeat.active )
+    if( s_keyRepeat.active && s_keyRepeatRate > 0 )
     {
         tracy::s_wasActive = true;
         const auto delta = s_time - s_keyRepeat.time;

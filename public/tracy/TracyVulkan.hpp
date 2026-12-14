@@ -503,6 +503,14 @@ private:
         LoadVkDeviceExtensionSymbols( VK_LOAD_DEVICE_SYMBOL )
         LoadVkInstanceExtensionSymbols( VK_LOAD_INSTANCE_SYMBOL )
         LoadVkInstanceCoreSymbols( VK_LOAD_INSTANCE_SYMBOL )
+
+        // vkResetQueryPool is core only since Vulkan 1.2.
+        // Instances using an older version can fallback to the EXT version
+        // if VK_EXT_host_query_reset is enabled
+        if( !m_symbols.vkResetQueryPool )
+        {
+            m_symbols.vkResetQueryPool = VK_GET_DEVICE_SYMBOL( vkResetQueryPoolEXT );
+        }
 #undef VK_GET_DEVICE_SYMBOL
 #undef VK_LOAD_DEVICE_SYMBOL
 #undef VK_GET_INSTANCE_SYMBOL

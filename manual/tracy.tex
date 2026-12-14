@@ -340,6 +340,28 @@ mov         qword ptr [rdi+28h],rax         ; write buffer counter
 
 The second code block, responsible for ending a zone, is similar but smaller, as it can reuse some variables retrieved in the above code.
 
+\subsection{Security and trust model}
+\label{security}
+
+Tracy does not verify who connects to it. The data port accepts a connection from anyone who can reach it, and the handshake only checks that both sides speak the same protocol version. A program that connects this way can collect the entire trace, read files from the machine the application runs on, read its memory, and see every string the instrumentation produces, so anyone who can reach the port has effectively the same access as the profiled process. Clients also announce their presence on the local network, and these announcements include the name of the application.
+
+Tracy leaves out authentication and encryption because it makes no sense to use either of them. You are supposed to be profiling in a controlled environment, and if an adversary would be able to launch the attack, they would already be in your network or on your machine! Additionally, both encryption and authentication would cost the process being measured time, and managing keys for connections that live only a few minutes is more trouble than they are worth. The tool assumes that both ends run on machines and networks you control, so make sure it actually does!
+
+\begin{bclogo}[
+noborder=true,
+couleur=black!5,
+logo=\bcbombe
+]{Important}
+Tracy is a development tool, not a service. Do not run instrumented builds on machines that are reachable from networks you do not control, and do not forward the profiling port outside your own machine.
+\end{bclogo}
+
+If that assumption does not fit your setup, the build options (section~\ref{buildoptions}) let you restrict the client to the loopback interface, suppress presence broadcasts, or disable retrieval of machine code and source files (section~\ref{executableretrieval}).
+
+\subsubsection{What a trace contains}
+\label{tracecontents}
+
+A capture describes the machine it was taken on. It stores the full paths of the executable and its modules, the source paths compiled into the binary, the names of functions, zones, threads and locks, every message your code sent, plot values, and your user and computer name. If those features were enabled, it also carries machine code of the symbols, copies of your source files, and screenshots. Take a look at the trace information window (section~\ref{traceinfo}) before sending a file to anyone outside your team. Much of that can be stripped afterwards with the \texttt{-s} option of \texttt{tracy-update} (section~\ref{dataremoval}), for instance \texttt{-s SCim} to drop the source cache, the symbol code, the frame images, and the messages.
+
 \subsection{Examples}
 
 To see how to integrate Tracy into your application, you may look at example programs in the \texttt{examples} directory. Looking at the commit history might be the best way to do that.

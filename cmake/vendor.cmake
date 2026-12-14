@@ -246,7 +246,7 @@ if(VENDOR_GUI)
     CPMAddPackage(
         NAME md4c
         GITHUB_REPOSITORY mity/md4c
-        GIT_TAG 60e8065cfccd5d7ac561115f9a9bfbdf811f5cc9
+        GIT_TAG f9e5eb232b95b737373ae706648cb75bd259ed1a
         OPTIONS
             "BUILD_SHARED_LIBS OFF"
         EXCLUDE_FROM_ALL TRUE

@@ -925,7 +925,7 @@ void View::DrawZoneInfoWindow()
                                 ImGui::TableNextRow();
                                 ImGui::TableNextColumn();
                                 const bool highlight = m_msgHighlight == *msgit;
-                                const bool selected = highlight || GetMessageSelected() == *msgit;
+                                const bool selected = highlight || m_msgSelected == *msgit;
                                 ImGui::PushStyleColor( ImGuiCol_Header, highlight ? 0x664444FF : 0x6644DDFF );
                                 ImGui::PushStyleColor( ImGuiCol_HeaderHovered, 0x664444FF );
                                 ImGui::PushStyleColor( ImGuiCol_HeaderActive, 0x664444FF );

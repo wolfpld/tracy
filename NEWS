@@ -2,10 +2,56 @@ Note: There is no guarantee that version mismatched client and server will
 be able to talk with each other. Network protocol breakages won't be listed
 here.
 
-vx.xx.x (2026-xx-xx)
+v0.15.1 (2026-12-18)
 --------------------
 
-- The trace Compare window can now show/compare GPU zones.
+- Added ARM64 Windows builds to CI, which also includes release binaries.
+- Function name shortening should be better behaving in edge cases.
+- The trace compare window can now show/compare GPU zones.
+- Small improvements to messages list.
+  - When the connection is active and new messages arrive, the list will no
+    longer scroll down when a specific message is focused by the user.
+  - Any message can be selected by clicking on the list. The selection
+    persists and the selected message chevron on the timeline is colored
+    yellow.
+- Preserve symbol address for no-debug images when libbacktrace is used.
+- Prevent possible thread mismatch in the GPU zone begin and end regions.
+- Trace save failures are now reported in the UI.
+- Tracy Assist setup has been greatly simplified. You only need to provide
+  a single chat model to get the full functionality now.
+  - The embeddings model used for semantic search in the user manual is no
+    longer used. Hence, it is not required to setup a separate model or to
+    click on the "learn manual" button. The functionality is replaced with
+    a simple index-based search that is perfectly capable of providing the
+    queried data.
+  - Setting the fast model is no longer available. Improvements in setting
+    the reasoning effort now present in LLM providers, combined with context
+    caching, allow reusing the primary chat model for quick queries with the
+    additional benefit of taking the advantage of a larger model size.
+  - Model requests can now run in parallel.
+  - The assistant is now able to change the "internal thinking" message to
+    show what it is doing.
+  - Fixed edge case problems with code block rendering in the wrong reply.
+- Improvements in web builds.
+  - A bunch of problems with clipboard handling was fixed.
+  - Fixed handling of non-QWERTY keyboard layouts.
+- Thread identifiers are now properly returned in emscripten client builds.
+- Better detection of connection refusal.
+- Implemented system hooks for VxWorks.
+- Updated video links list on the welcome screen.
+- The system getenv calls can be now replaced with a custom implementation
+  via the TRACY_HAS_CUSTOM_GETENV macro.
+- Added a short note about security model to the manual.
+- Fixed macOS edge case client deadlock related to getaddrinfo.
+- Fixed unintended codegen on arm7 + clang resulting in unaligned reads in
+  client.
+- Fixed zeroing high bytes of the size field in memory alloc/free messages
+  in 32-bit builds.
+- Fixed file rename semantics on Windows (saved traces left .tmp orphans).
+- Fixed zero key repeat rate handling on Wayland.
+- Fixed vkResetQueryPool discovery on Vulkan 1.0 and 1.1.
+- Various hardening fixes.
+
 
 v0.15.0 (2026-11-05)
 --------------------
@@ -71,6 +117,7 @@ v0.15.0 (2026-11-05)
 - Improved reported system information on Apple platforms.
 - Added export of frame statistics to the cvsexport utility (-F option).
   - Can also print per-section statistics, if -S option is passed.
+
 
 v0.14.1 (2026-08-22)
 --------------------

@@ -127,11 +127,11 @@ void View::DrawThreadMessagesList( const TimelineContext& ctx, const std::vector
         if( v.highlight || v.selected )
         {
             color = v.highlight ? 0xFF4444FF : 0xFF44DDFF;
-            if( !isMsgHovered )
-            {
-                animOff = -fabs( sin( s_time * 8 ) ) * th;
-                RequestRefresh();
-            }
+        }
+        if( v.highlight && !isMsgHovered )
+        {
+            animOff = -fabs( sin( s_time * 8 ) ) * th;
+            RequestRefresh();
         }
 
         if( v.num == 1 )

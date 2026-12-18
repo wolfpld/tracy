@@ -881,18 +881,21 @@ static void DrawContents()
                 tracy::OpenWebpage( "https://github.com/wolfpld/tracy" );
             }
             ImGui::Separator();
-            if( ImGui::Selectable( ICON_FA_VIDEO " Stop guessing, start profiling – Clément Grégoire – Ubuntu Summit 26.10" ) )
+            if( ImGui::Selectable( ICON_FA_VIDEO " Stop guessing, start profiling" ) )
             {
                 tracy::OpenWebpage( "https://youtu.be/watch?v=wUf3BbBAaZs" );
             }
-            if( ImGui::Selectable( ICON_FA_VIDEO " Performance profiling Mutter, GNOME Shell & apps with Tracy – Ivan Molodetskikh – GUADEC 2026" ) )
+            TextComment( "Clément Grégoire – Ubuntu Summit 26.10" );
+            if( ImGui::Selectable( ICON_FA_VIDEO " Performance profiling Mutter, GNOME Shell & apps with Tracy" ) )
             {
                 tracy::OpenWebpage( "https://youtu.be/KFp3iCdlP7c" );
             }
-            if( ImGui::Selectable( ICON_FA_VIDEO " An Introduction to Tracy Profiler in C++ – Marcos Slomp – CppCon 2023" ) )
+            TextComment( "Ivan Molodetskikh – GUADEC 2026" );
+            if( ImGui::Selectable( ICON_FA_VIDEO " An Introduction to Tracy Profiler in C++" ) )
             {
                 tracy::OpenWebpage( "https://youtu.be/ghXk3Bk5F2U?t=37" );
             }
+            TextComment( "Marcos Slomp – CppCon 2023" );
             ImGui::Separator();
             if( ImGui::BeginMenu( ICON_FA_BOX_ARCHIVE " Video archive" ) )
             {

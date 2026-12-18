@@ -19,12 +19,6 @@ Tracy supports profiling CPU (Direct support is provided for C, C++, Lua, Python
 
 ![](doc/profiler3.png)
 
-[An Introduction to Tracy Profiler in C++ - Marcos Slomp - CppCon 2023](https://youtu.be/ghXk3Bk5F2U?t=37)
-
-[Introduction to Tracy Profiler v0.2](https://www.youtube.com/watch?v=fB5B46lbapc)  
-[New features in Tracy Profiler v0.3](https://www.youtube.com/watch?v=3SXpDpDh2Uo)  
-[New features in Tracy Profiler v0.4](https://www.youtube.com/watch?v=eAkgkaO8B9o)  
-[New features in Tracy Profiler v0.5](https://www.youtube.com/watch?v=P6E7qLMmzTQ)  
-[New features in Tracy Profiler v0.6](https://www.youtube.com/watch?v=uJkrFgriuOo)  
-[New features in Tracy Profiler v0.7](https://www.youtube.com/watch?v=_hU7vw00MZ4)  
-[New features in Tracy Profiler v0.8](https://www.youtube.com/watch?v=30wpRpHTTag)
+[An Introduction to Tracy Profiler in C++ – Marcos Slomp – CppCon 2023](https://youtu.be/ghXk3Bk5F2U?t=37)  
+[Performance profiling Mutter, GNOME Shell & apps with Tracy – Ivan Molodetskikh – GUADEC 2026](https://youtu.be/KFp3iCdlP7c)  
+[Stop guessing, start profiling – Clément Grégoire – Ubuntu Summit 26.10](https://youtu.be/watch?v=wUf3BbBAaZs)

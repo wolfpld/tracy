@@ -110,7 +110,14 @@ class GpuCtx
 {
     friend class GpuCtxScope;
 
+    // Keep this setting identical in every translation unit including this header.
+#ifdef TRACY_GPU_TIMESTAMP_QUERY_LIMIT_GL
+    static_assert( TRACY_GPU_TIMESTAMP_QUERY_LIMIT_GL >= 3 && TRACY_GPU_TIMESTAMP_QUERY_LIMIT_GL <= 64 * 1024,
+        "TRACY_GPU_TIMESTAMP_QUERY_LIMIT_GL must be between 3 and 65536" );
+    static constexpr size_t QueryCount = TRACY_GPU_TIMESTAMP_QUERY_LIMIT_GL;
+#else
     static constexpr size_t QueryCount = 64 * 1024;
+#endif
 
 public:
     GpuCtx()

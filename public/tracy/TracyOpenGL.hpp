@@ -111,6 +111,9 @@ class GpuCtx
     friend class GpuCtxScope;
 
     // Keep this setting identical in every translation unit including this header.
+    // One slot is reserved to distinguish an empty ring from a full ring.
+    // Each GPU zone uses two timestamp queries. Collect completed queries
+    // frequently enough to avoid exhausting the configured capacity.
 #ifdef TRACY_GPU_TIMESTAMP_QUERY_LIMIT_GL
     static_assert( TRACY_GPU_TIMESTAMP_QUERY_LIMIT_GL >= 3 && TRACY_GPU_TIMESTAMP_QUERY_LIMIT_GL <= 64 * 1024,
         "TRACY_GPU_TIMESTAMP_QUERY_LIMIT_GL must be between 3 and 65536" );
@@ -326,8 +329,14 @@ private:
     tracy_force_inline unsigned int NextQueryId()
     {
         const auto id = m_head;
-        m_head = ( m_head + 1 ) % QueryCount;
-        TRACY_ASSERT( m_head != m_tail );
+        const auto next = ( m_head + 1 ) % QueryCount;
+        if( next == m_tail )
+        {
+            // Reusing a pending query would corrupt GPU timing data.
+            TRACY_ASSERT( next != m_tail && "OpenGL timestamp query pool exhausted; collect more frequently or increase the query limit" );
+            abort();
+        }
+        m_head = next;
         return id;
     }
 

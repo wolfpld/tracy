@@ -334,7 +334,7 @@ private:
         {
             // Reusing a pending query would corrupt GPU timing data.
             TRACY_ASSERT( next != m_tail && "OpenGL timestamp query pool exhausted; collect more frequently or increase the query limit" );
-            abort();
+            ::abort();
         }
         m_head = next;
         return id;

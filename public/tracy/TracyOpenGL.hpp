@@ -329,14 +329,8 @@ private:
     tracy_force_inline unsigned int NextQueryId()
     {
         const auto id = m_head;
-        const auto next = ( m_head + 1 ) % QueryCount;
-        if( next == m_tail )
-        {
-            // Reusing a pending query would corrupt GPU timing data.
-            TRACY_ASSERT( next != m_tail && "OpenGL timestamp query pool exhausted; collect more frequently or increase the query limit" );
-            ::abort();
-        }
-        m_head = next;
+        m_head = ( m_head + 1 ) % QueryCount;
+        TRACY_ASSERT( m_head != m_tail && "OpenGL timestamp query pool exhausted; collect more frequently or increase the query limit" );
         return id;
     }
 

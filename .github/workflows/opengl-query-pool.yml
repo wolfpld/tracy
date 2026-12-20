@@ -1,0 +1,39 @@
+name: OpenGL query pool validation
+on:
+  push:
+    branches: [fix/opengl-query-pool]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        mode: [debug, release]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libgl-dev
+      - name: Compile OpenGL header and validate limits
+        shell: bash
+        run: |
+          set -eu
+          cat > /tmp/tracy-gl.cpp <<'CPP'
+          #define GL_GLEXT_PROTOTYPES
+          #include <GL/gl.h>
+          #include <GL/glext.h>
+          #include "tracy/TracyOpenGL.hpp"
+          void probe() { TracyGpuContext; TracyGpuZone("test"); TracyGpuCollect; }
+          CPP
+          flags=(-std=c++17 -DTRACY_ENABLE -Ipublic -fsyntax-only)
+          if [ "${{ matrix.mode }}" = release ]; then flags+=(-DNDEBUG -O2); else flags+=(-O0 -g); fi
+          g++ "${flags[@]}" /tmp/tracy-gl.cpp
+          for n in 3 4096 65536; do
+            g++ "${flags[@]}" -DTRACY_GPU_TIMESTAMP_QUERY_LIMIT_GL=$n /tmp/tracy-gl.cpp
+          done
+          for n in 0 2 65537; do
+            if g++ "${flags[@]}" -DTRACY_GPU_TIMESTAMP_QUERY_LIMIT_GL=$n /tmp/tracy-gl.cpp > /tmp/invalid.log 2>&1; then
+              echo "Invalid limit accepted: $n"; exit 1
+            fi
+            grep -q 'TRACY_GPU_TIMESTAMP_QUERY_LIMIT_GL must be between' /tmp/invalid.log
+          done

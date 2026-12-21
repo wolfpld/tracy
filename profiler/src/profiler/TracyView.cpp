@@ -1473,9 +1473,14 @@ bool View::DrawSourceTooltip( const char* filename, uint32_t lineStart, uint32_t
     ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, ImVec2( 0, 0 ) );
     if( separateTooltip ) ImGui::BeginTooltip();
     ImGui::PushFont( g_fonts.mono, FontNormal );
+    auto draw = ImGui::GetWindowDrawList();
+    const auto fragmentStart = ImGui::GetCursorScreenPos();
+    const auto ts = ImGui::CalcTextSize( " " ).x;
     auto& lines = m_srcHintCache.get();
-    bool first = true;
-    int bottomEmpty = 0;
+    const auto ty = ImGui::GetTextLineHeight();
+    char tmp[32], buf[32];
+    const auto maxLine = snprintf( tmp, sizeof( tmp ), "%zu", lines.size() );
+    const auto separatorX = fragmentStart.x + ts * maxLine + ty - round( ts * 0.4f ) - 1.5f;
     constexpr int MaxRenderedLines = 40;
     const int start = std::max( 0, (int)lineStart - ( before+1 ) );
     const int end = std::min<int>( m_srcHintCache.get().size(), (int)lineEnd + after );
@@ -1485,45 +1490,40 @@ bool View::DrawSourceTooltip( const char* filename, uint32_t lineStart, uint32_t
         auto& line = lines[i];
         const auto lineNum = uint32_t( i+1 );
         const bool inRange = lineNum >= lineStart && lineNum <= lineEnd;
-        if( line.begin == line.end )
+        snprintf( tmp, sizeof( tmp ), "%" PRIu32, lineNum );
+        snprintf( buf, sizeof( buf ), "%*s", maxLine, tmp );
+        auto numColor = ImGui::GetColorU32( ImGuiCol_TextDisabled );
+        if( !inRange ) numColor = ( numColor & 0xFFFFFF ) | 0x99000000;
+        TextColoredUnformatted( numColor, buf );
+        if( line.begin == line.end ) continue;
+        ImGui::SameLine( 0, ty );
+        auto ptr = line.begin;
+        auto it = line.tokens.begin();
+        while( ptr < line.end )
         {
-            if( !first ) bottomEmpty++;
-        }
-        else
-        {
-            first = false;
-            while( bottomEmpty > 0 )
+            if( it == line.tokens.end() )
             {
-                ImGui::TextUnformatted( "" );
-                bottomEmpty--;
-            }
-
-            auto ptr = line.begin;
-            auto it = line.tokens.begin();
-            while( ptr < line.end )
-            {
-                if( it == line.tokens.end() )
-                {
-                    ImGui::TextUnformatted( ptr, line.end );
-                    ImGui::SameLine( 0, 0 );
-                    break;
-                }
-                if( ptr < it->begin )
-                {
-                    ImGui::TextUnformatted( ptr, it->begin );
-                    ImGui::SameLine( 0, 0 );
-                }
-                auto color = SyntaxColors[(int)it->color];
-                if( !inRange ) color = ( color & 0xFFFFFF ) | 0x99000000;
-                TextColoredUnformatted( color, it->begin, it->end );
+                ImGui::TextUnformatted( ptr, line.end );
                 ImGui::SameLine( 0, 0 );
-                ptr = it->end;
-                ++it;
+                break;
             }
-            ImGui::ItemSize( ImVec2( 0, 0 ), 0 );
+            if( ptr < it->begin )
+            {
+                ImGui::TextUnformatted( ptr, it->begin );
+                ImGui::SameLine( 0, 0 );
+            }
+            auto color = SyntaxColors[(int)it->color];
+            if( !inRange ) color = ( color & 0xFFFFFF ) | 0x99000000;
+            TextColoredUnformatted( color, it->begin, it->end );
+            ImGui::SameLine( 0, 0 );
+            ptr = it->end;
+            ++it;
         }
+        ImGui::ItemSize( ImVec2( 0, 0 ), 0 );
     }
     if( end != endLoop ) ImGui::TextDisabled( "… (+%i more lines)", end - endLoop );
+    const auto fragmentEnd = ImGui::GetCursorScreenPos();
+    DrawLine( draw, ImVec2( separatorX, fragmentStart.y + 0.5f ), ImVec2( separatorX, fragmentEnd.y + 0.5f ), 0x08FFFFFF );
     ImGui::PopFont();
     if( separateTooltip ) ImGui::EndTooltip();
     ImGui::PopStyleVar();

@@ -180,56 +180,6 @@ static void PrintHwSampleTooltip( size_t cycles, size_t retired, size_t cacheRef
     }
 }
 
-static void PrintSourceFragment( const SourceContents& src, uint32_t srcline, int pre = 4, int post = 3 )
-{
-    auto& lines = src.get();
-    const int start = std::max( 0, (int)srcline - pre );
-    const int end = std::min<int>( src.get().size(), srcline + post );
-    bool first = true;
-    int bottomEmpty = 0;
-    for( int i=start; i<end; i++ )
-    {
-        auto& line = lines[i];
-        if( line.begin == line.end )
-        {
-            if( !first ) bottomEmpty++;
-        }
-        else
-        {
-            first = false;
-            while( bottomEmpty > 0 )
-            {
-                ImGui::TextUnformatted( "" );
-                bottomEmpty--;
-            }
-
-            auto ptr = line.begin;
-            auto it = line.tokens.begin();
-            while( ptr < line.end )
-            {
-                if( it == line.tokens.end() )
-                {
-                    ImGui::TextUnformatted( ptr, line.end );
-                    ImGui::SameLine( 0, 0 );
-                    break;
-                }
-                if( ptr < it->begin )
-                {
-                    ImGui::TextUnformatted( ptr, it->begin );
-                    ImGui::SameLine( 0, 0 );
-                }
-                auto color = SyntaxColors[(int)it->color];
-                if( i != srcline-1 ) color = ( color & 0xFFFFFF ) | 0x99000000;
-                TextColoredUnformatted( color, it->begin, it->end );
-                ImGui::SameLine( 0, 0 );
-                ptr = it->end;
-                ++it;
-            }
-            ImGui::ItemSize( ImVec2( 0, 0 ), 0 );
-        }
-    }
-}
-
 
 constexpr float JumpSeparationBase = 6;
 constexpr float JumpArrowBase = 9;
@@ -950,17 +900,9 @@ void SourceView::RenderSymbolView( Worker& worker, View& view, WindowConstraints
                 ImGui::Spacing();
                 ImGui::SameLine();
                 ImGui::TextDisabled( "%s:%i", file, line );
-                if( ImGui::IsItemHovered() && SourceFileValid( file, worker.GetCaptureTime(), view, worker ) )
+                if( ImGui::IsItemHovered() )
                 {
-                    m_sourceTooltip.Parse( file, worker, view );
-                    if( !m_sourceTooltip.empty() )
-                    {
-                        ImGui::BeginTooltip();
-                        SetFont();
-                        PrintSourceFragment( m_sourceTooltip, line, 4, 7 );
-                        UnsetFont();
-                        ImGui::EndTooltip();
-                    }
+                    view.DrawSourceTooltip( file, line, line, 3, 7 );
                 }
                 ImGui::NextColumn();
                 ImGui::TextDisabled( "0x%" PRIx64, v.first );
@@ -1282,15 +1224,7 @@ void SourceView::RenderSymbolView( Worker& worker, View& view, WindowConstraints
                         ImGui::TextDisabled( "%s:%i", fileName, sd->line );
                         if( ImGui::IsItemHovered() && SourceFileValid( fileName, worker.GetCaptureTime(), view, worker ) )
                         {
-                            m_sourceTooltip.Parse( fileName, worker, view );
-                            if( !m_sourceTooltip.empty() )
-                            {
-                                ImGui::BeginTooltip();
-                                SetFont();
-                                PrintSourceFragment( m_sourceTooltip, sd->line, 4, 7 );
-                                UnsetFont();
-                                ImGui::EndTooltip();
-                            }
+                            view.DrawSourceTooltip( fileName, sd->line, sd->line, 3, 7 );
                             if( ImGui::IsMouseClicked( ImGuiMouseButton_Right ) )
                             {
                                 OpenSymbol( fileName, sd->line, v.addr, v.addr, worker, view );
@@ -2547,13 +2481,7 @@ uint64_t SourceView::RenderSymbolAsmView( const AddrStatData& as, Worker& worker
                         {
                             if( SourceFileValid( fileName, worker.GetCaptureTime(), view, worker ) )
                             {
-                                m_sourceTooltip.Parse( fileName, worker, view );
-                                if( !m_sourceTooltip.empty() )
-                                {
-                                    SetFont();
-                                    PrintSourceFragment( m_sourceTooltip, srcline );
-                                    UnsetFont();
-                                }
+                                view.DrawSourceTooltip( fileName, srcline, srcline, 3, 3, false );
                             }
                             else
                             {
@@ -2613,13 +2541,7 @@ uint64_t SourceView::RenderSymbolAsmView( const AddrStatData& as, Worker& worker
                 {
                     if( fileName && SourceFileValid( fileName, worker.GetCaptureTime(), view, worker ) )
                     {
-                        m_sourceTooltip.Parse( fileName, worker, view );
-                        if( !m_sourceTooltip.empty() )
-                        {
-                            SetFont();
-                            PrintSourceFragment( m_sourceTooltip, srcline );
-                            UnsetFont();
-                        }
+                        view.DrawSourceTooltip( fileName, srcline, srcline, 3, 3, false );
                     }
                     else
                     {
@@ -2662,16 +2584,13 @@ uint64_t SourceView::RenderSymbolAsmView( const AddrStatData& as, Worker& worker
                     {
                         if( SourceFileValid( fn, worker.GetCaptureTime(), view, worker ) )
                         {
-                            m_sourceTooltip.Parse( fn, worker, view );
-                            if( !m_sourceTooltip.empty() )
+                            if( view.PrepareSourceTooltip( fn ) )
                             {
                                 ImGui::PushFont( g_fonts.normal, FontSmall );
                                 ImGui::TextDisabled( "%s:%i", fn, srcline );
                                 ImGui::PopFont();
                                 ImGui::Separator();
-                                SetFont();
-                                PrintSourceFragment( m_sourceTooltip, srcline );
-                                UnsetFont();
+                                view.DrawSourceTooltip( fn, srcline, srcline, 3, 3, false );
                             }
                         }
                         else
@@ -3738,16 +3657,10 @@ void SourceView::RenderAsmLine( AsmLine& line, const AddrStat& ipcnt, const Addr
                 if( srcline != 0 )
                 {
                     TextFocused( "Line:", RealToString( srcline ) );
-                    if( SourceFileValid( fileName, worker.GetCaptureTime(), view, worker ) )
+                    if( view.PrepareSourceTooltip( fileName ) )
                     {
-                        m_sourceTooltip.Parse( fileName, worker, view );
-                        if( !m_sourceTooltip.empty() )
-                        {
-                            ImGui::Separator();
-                            SetFont();
-                            PrintSourceFragment( m_sourceTooltip, srcline );
-                            UnsetFont();
-                        }
+                        ImGui::Separator();
+                        view.DrawSourceTooltip( fileName, srcline, srcline, 3, 3, false );
                     }
                 }
                 const auto frame = worker.GetCallstackFrame( worker.PackPointer( line.addr ) );
@@ -4400,16 +4313,10 @@ void SourceView::RenderAsmLine( AsmLine& line, const AddrStat& ipcnt, const Addr
                 if( srcline != 0 )
                 {
                     const auto fileName = worker.GetString( srcidx );
-                    if( fileName && SourceFileValid( fileName, worker.GetCaptureTime(), view, worker ) )
+                    if( view.PrepareSourceTooltip( fileName ) )
                     {
-                        m_sourceTooltip.Parse( fileName, worker, view );
-                        if( !m_sourceTooltip.empty() )
-                        {
-                            ImGui::Separator();
-                            SetFont();
-                            PrintSourceFragment( m_sourceTooltip, srcline );
-                            UnsetFont();
-                        }
+                        ImGui::Separator();
+                        view.DrawSourceTooltip( fileName, srcline, srcline, 3, 3, false );
                     }
                 }
                 ImGui::EndTooltip();

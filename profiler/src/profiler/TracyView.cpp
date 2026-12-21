@@ -1459,12 +1459,17 @@ void View::CrashTooltip()
     ImGui::EndTooltip();
 }
 
-bool View::DrawSourceTooltip( const char* filename, uint32_t lineStart, uint32_t lineEnd, int before, int after, bool separateTooltip )
+bool View::PrepareSourceTooltip( const char* filename )
 {
     if( !filename ) return false;
     if( !SourceFileValid( filename, m_worker.GetCaptureTime(), *this, m_worker ) ) return false;
     m_srcHintCache.Parse( filename, m_worker, *this );
-    if( m_srcHintCache.empty() ) return false;
+    return !m_srcHintCache.empty();
+}
+
+bool View::DrawSourceTooltip( const char* filename, uint32_t lineStart, uint32_t lineEnd, int before, int after, bool separateTooltip )
+{
+    if( !PrepareSourceTooltip( filename ) ) return false;
     ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, ImVec2( 0, 0 ) );
     if( separateTooltip ) ImGui::BeginTooltip();
     ImGui::PushFont( g_fonts.mono, FontNormal );

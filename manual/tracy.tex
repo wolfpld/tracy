@@ -561,6 +561,7 @@ Each enabled option is passed down to your program as a preprocessor macro of th
 \texttt{TRACY\_FIBERS} & Enable fiber support, which is opt-in due to the additional cost it adds to zone capture (section~\ref{fibers}). \\
 \texttt{TRACY\_IGNORE\_MEMORY\_FAULTS} & Don't report instrumentation failures for free events with no matching allocation, or for repeated allocations of the same address (section~\ref{memoryprofiling}). \\
 \texttt{TRACY\_OPENGL\_AUTO\_CALIBRATION} & Periodically correct the OpenGL GPU/CPU clock drift, at the cost of a CPU/GPU synchronization each time (section~\ref{gpuprofiling}). \\
+\texttt{TRACY\_GPU\_TIMESTAMP\_QUERY\_LIMIT\_GL} & Maximum number of OpenGL timestamp queries in the pool (default 65536; must be between 2 and 65536 and identical in all translation units including \texttt{TracyOpenGL.hpp}). Lower it for drivers that limit instantiated query objects. If the pool is exhausted, Tracy stalls until the oldest query completes (section~\ref{gpuprofiling}). \\
 \texttt{TRACY\_ROCPROF\_CALIBRATION} & Periodically correct the ROCm GPU/CPU clock drift. Available only if rocprofiler-sdk was found (section~\ref{rocm}). \\
 & \\
 \textbf{Call stacks and symbols} & \\

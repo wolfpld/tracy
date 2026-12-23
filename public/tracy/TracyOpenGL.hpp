@@ -49,6 +49,10 @@ public:
 #include "../common/TracyAlloc.hpp"
 #include "../common/TracyAssert.hpp"
 
+#ifndef TRACY_GPU_TIMESTAMP_QUERY_LIMIT_GL
+#  define TRACY_GPU_TIMESTAMP_QUERY_LIMIT_GL ( 64 * 1024 )
+#endif
+
 #if !defined GL_TIMESTAMP && defined GL_TIMESTAMP_EXT
 #  define GL_TIMESTAMP GL_TIMESTAMP_EXT
 #  define GL_QUERY_COUNTER_BITS GL_QUERY_COUNTER_BITS_EXT
@@ -110,7 +114,9 @@ class GpuCtx
 {
     friend class GpuCtxScope;
 
-    static constexpr size_t QueryCount = 64 * 1024;
+    static constexpr size_t QueryCount = TRACY_GPU_TIMESTAMP_QUERY_LIMIT_GL;
+    static_assert( QueryCount >= 2, "TRACY_GPU_TIMESTAMP_QUERY_LIMIT_GL must be at least 2." );
+    static_assert( QueryCount <= 64 * 1024, "TRACY_GPU_TIMESTAMP_QUERY_LIMIT_GL must not exceed 65536, as query IDs are 16-bit." );
 
 public:
     GpuCtx()
@@ -118,6 +124,7 @@ public:
         , m_head( 0 )
         , m_tail( 0 )
         , m_supportsQueryBufferObject( false )
+        , m_queryPoolExhausted( false )
     {
         ZoneScopedC( Color::Red4 );
 
@@ -222,7 +229,7 @@ public:
         while( m_tail != m_head )
         {
             uint64_t time;
-            if( !GetTimestamp(time, m_tail) ) return;
+            if( !GetTimestamp( time, m_tail, false ) ) return;
 
             TracyLfqPrepare( QueueType::GpuTime );
             MemWrite( &item->gpuTime.gpuTime, (int64_t)time );
@@ -262,9 +269,9 @@ private:
         return exts && strstr( exts, feature ) != nullptr;
     }
 
-    tracy_force_inline bool GetTimestamp( uint64_t& timestamp, unsigned int queryId )
+    tracy_force_inline bool GetTimestamp( uint64_t& timestamp, unsigned int queryId, bool wait )
     {
-        if( m_supportsQueryBufferObject )
+        if( m_supportsQueryBufferObject && !wait )
         {
             constexpr uint64_t sentinel = ~uint64_t(0);
             uint64_t time = sentinel;
@@ -274,9 +281,12 @@ private:
         }
         else
         {
-            GLint available;
-            glGetQueryObjectiv( m_query[queryId], GL_QUERY_RESULT_AVAILABLE, &available );
-            if( available == GL_FALSE ) return false;
+            if( !wait )
+            {
+                GLint available;
+                glGetQueryObjectiv( m_query[queryId], GL_QUERY_RESULT_AVAILABLE, &available );
+                if( available == GL_FALSE ) return false;
+            }
             uint64_t time;
             glGetQueryObjectui64v( m_query[queryId], GL_QUERY_RESULT, &time );
             timestamp = time;
@@ -318,6 +328,23 @@ private:
 
     tracy_force_inline unsigned int NextQueryId()
     {
+        if( ( ( m_head + 1 ) % QueryCount ) == m_tail )
+        {
+            if( !m_queryPoolExhausted )
+            {
+                m_queryPoolExhausted = true;
+                Profiler::LogString( MessageSourceType::Tracy, MessageSeverity::Warning, Color::Tomato, 0,
+                    "OpenGL query pool exhausted; stalling until queries complete. Increase TRACY_GPU_TIMESTAMP_QUERY_LIMIT_GL or call TracyGpuCollect more often." );
+            }
+            uint64_t time;
+            GetTimestamp( time, m_tail, true );
+            TracyLfqPrepare( QueueType::GpuTime );
+            MemWrite( &item->gpuTime.gpuTime, (int64_t)time );
+            MemWrite( &item->gpuTime.queryId, (uint16_t)m_tail );
+            MemWrite( &item->gpuTime.context, uint8_t( m_context ) );
+            TracyLfqCommit;
+            m_tail = ( m_tail + 1 ) % QueryCount;
+        }
         const auto id = m_head;
         m_head = ( m_head + 1 ) % QueryCount;
         TRACY_ASSERT( m_head != m_tail );
@@ -345,6 +372,7 @@ private:
 #endif
 
     bool m_supportsQueryBufferObject;
+    bool m_queryPoolExhausted;
 };
 
 class GpuCtxScope

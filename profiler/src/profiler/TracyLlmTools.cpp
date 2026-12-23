@@ -228,17 +228,16 @@ int TracyLlmTools::CalcMaxSize() const
 
 std::string TracyLlmTools::TrimString( std::string&& str ) const
 {
-    auto maxSize = CalcMaxSize();
-    if( str.size() < maxSize ) return str;
+    const size_t maxSize = CalcMaxSize();
+    if( str.size() <= maxSize ) return str;
 
-    // Check if UTF-8 continuation byte will be removed, meaning an UTF-8 character is split in the middle
-    if( ( str[maxSize] & 0xC0 ) == 0xC0 )
+    // A continuation byte at the cut point means the character spans the boundary.
+    if( ( str[maxSize] & 0xC0 ) == 0x80 )
     {
-        // Remove the current UTF-8 character
-        while( maxSize > 0 && ( str[maxSize-1] & 0xC0 ) == 0xC0 ) maxSize--;
-        // Finally, remove the first byte of a UTF-8 multi-byte sequence
-        //assert( ( str[maxSize-1] & 0xC0 ) == 0x80 );
-        if( maxSize > 0 ) maxSize--;
+        size_t len = maxSize;
+        while( len > 0 && ( str[len-1] & 0xC0 ) == 0x80 ) len--;
+        if( len > 0 ) len--;
+        return str.substr( 0, len );
     }
     return str.substr( 0, maxSize );
 }

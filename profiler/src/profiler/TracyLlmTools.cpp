@@ -789,17 +789,17 @@ std::string TracyLlmTools::SourceSearch( std::string query, bool caseInsensitive
         if( m_worker.IsFrameExternal( StringIdx( m_worker.FindStringIdx( item.first ) ), StringIdx() ) ) continue;
         if( !path.empty() && !std::regex_search( item.first, rxPath ) ) continue;
 
-        char* tmp = nullptr;
         auto& mem = item.second;
         auto start = mem.data;
         auto end = start + mem.len;
 
+        std::unique_ptr<char[]> tmp;
         if( caseInsensitive )
         {
-            tmp = new char[mem.len];
-            std::transform( start, end, tmp, []( char c ) { return std::tolower( c ); } );
-            start = tmp;
-            end = tmp + mem.len;
+            tmp = std::make_unique<char[]>( mem.len );
+            std::transform( start, end, tmp.get(), []( char c ) { return std::tolower( c ); } );
+            start = tmp.get();
+            end = tmp.get() + mem.len;
         }
 
         std::vector<size_t> res;
@@ -833,8 +833,6 @@ std::string TracyLlmTools::SourceSearch( std::string query, bool caseInsensitive
 
         matches.emplace_back( item.first );
         json.push_back( { item.first, std::move( r ) } );
-
-        delete[] tmp;
     }
 
     if( total == 0 ) return "No matches found.";

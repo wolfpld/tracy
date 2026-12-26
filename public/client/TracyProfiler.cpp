@@ -5212,17 +5212,27 @@ TRACY_API void ___tracy_emit_gpu_context_name( const struct ___tracy_gpu_context
     TracyLfqCommitC;
 }
 
-TRACY_API void ___tracy_emit_gpu_calibration( const struct ___tracy_gpu_calibration_data data )
+static tracy_force_inline void EmitGpuCalibration( const ___tracy_gpu_calibration_data& data, const int64_t* cpuTime )
 {
 #ifdef TRACY_ON_DEMAND
     if( !tracy::GetProfiler().IsConnected() ) return;
 #endif
     TracyLfqPrepareC( tracy::QueueType::GpuCalibration );
-    tracy::MemWrite( &item->gpuCalibration.cpuTime, tracy::Profiler::GetTime() );
+    tracy::MemWrite( &item->gpuCalibration.cpuTime, cpuTime ? *cpuTime : tracy::Profiler::GetTime() );
     tracy::MemWrite( &item->gpuCalibration.gpuTime, data.gpuTime );
     tracy::MemWrite( &item->gpuCalibration.cpuDelta, data.cpuDelta );
     tracy::MemWrite( &item->gpuCalibration.context, data.context );
     TracyLfqCommitC;
+}
+
+TRACY_API void ___tracy_emit_gpu_calibration( const struct ___tracy_gpu_calibration_data data )
+{
+    EmitGpuCalibration( data, nullptr );
+}
+
+TRACY_API void ___tracy_emit_gpu_calibration_at( const struct ___tracy_gpu_calibration_data data, int64_t cpuTime )
+{
+    EmitGpuCalibration( data, &cpuTime );
 }
 
 TRACY_API void ___tracy_emit_gpu_time_sync( const struct ___tracy_gpu_time_sync_data data )
@@ -5369,18 +5379,28 @@ TRACY_API void ___tracy_emit_gpu_context_name_serial( const struct ___tracy_gpu_
     tracy::Profiler::QueueSerialFinish();
 }
 
-TRACY_API void ___tracy_emit_gpu_calibration_serial( const struct ___tracy_gpu_calibration_data data )
+static tracy_force_inline void EmitGpuCalibrationSerial( const ___tracy_gpu_calibration_data& data, const int64_t* cpuTime )
 {
 #ifdef TRACY_ON_DEMAND
     if( !tracy::GetProfiler().IsConnected() ) return;
 #endif
     auto item = tracy::Profiler::QueueSerial();
     tracy::MemWrite( &item->hdr.type, tracy::QueueType::GpuCalibration );
-    tracy::MemWrite( &item->gpuCalibration.cpuTime, tracy::Profiler::GetTime() );
+    tracy::MemWrite( &item->gpuCalibration.cpuTime, cpuTime ? *cpuTime : tracy::Profiler::GetTime() );
     tracy::MemWrite( &item->gpuCalibration.gpuTime, data.gpuTime );
     tracy::MemWrite( &item->gpuCalibration.cpuDelta, data.cpuDelta );
     tracy::MemWrite( &item->gpuCalibration.context, data.context );
     tracy::Profiler::QueueSerialFinish();
+}
+
+TRACY_API void ___tracy_emit_gpu_calibration_serial( const struct ___tracy_gpu_calibration_data data )
+{
+    EmitGpuCalibrationSerial( data, nullptr );
+}
+
+TRACY_API void ___tracy_emit_gpu_calibration_at_serial( const struct ___tracy_gpu_calibration_data data, int64_t cpuTime )
+{
+    EmitGpuCalibrationSerial( data, &cpuTime );
 }
 
 TRACY_API void ___tracy_emit_gpu_time_sync_serial( const struct ___tracy_gpu_time_sync_data data )

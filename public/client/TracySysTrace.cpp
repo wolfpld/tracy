@@ -1536,6 +1536,7 @@ void SysTraceWorker( void* )
 
             int activeNum = 0;
             uint16_t active[512];
+            uint32_t limit[512];
             uint32_t end[512];
             uint32_t pos[512];
             int64_t time[512];
@@ -1556,31 +1557,34 @@ void SysTraceWorker( void* )
                 return false;
             };
 
+            // The heads can't be read at the same instant. A thread may be switched out on a CPU which was
+            // already checked, and then switched in on a CPU which is yet to be checked. To not miss the first
+            // of these events, read all heads twice. Whatever led to an event seen in the first pass is visible
+            // in the second one, so events can be sent as long as there are any left from the first pass.
+            // The remaining ones have to wait for the next iteration.
             for( int i=0; i<ctxBufNum; i++ )
             {
-                const auto rbIdx = ctxBufferIdx + i;
-                const auto rbHead = ringArray[rbIdx].LoadHead();
-                const auto rbTail = ringArray[rbIdx].GetTail();
-
-                if( rbHead != rbTail )
-                {
-                    end[i] = rbHead - rbTail;
-                    pos[i] = 0;
-                    if( PrimeNext( i, ringArray[rbIdx] ) )
-                    {
-                        active[activeNum] = (uint16_t)i;
-                        activeNum++;
-                    }
-                }
-                else
-                {
-                    end[i] = 0;
-                }
+                auto& ring = ringArray[ctxBufferIdx + i];
+                limit[i] = ring.LoadHead() - ring.GetTail();
             }
-            if( activeNum > 0 )
+
+            int pendingNum = 0;
+            for( int i=0; i<ctxBufNum; i++ )
+            {
+                auto& ring = ringArray[ctxBufferIdx + i];
+                end[i] = ring.LoadHead() - ring.GetTail();
+                pos[i] = 0;
+                if( PrimeNext( i, ring ) )
+                {
+                    active[activeNum] = (uint16_t)i;
+                    activeNum++;
+                }
+                if( pos[i] < limit[i] ) pendingNum++;
+            }
+            if( pendingNum > 0 )
             {
                 hadData = true;
-                while( activeNum > 0 )
+                while( pendingNum > 0 )
                 {
                     // Find the earliest event from the active buffers
                     int sel = -1;
@@ -1738,6 +1742,7 @@ void SysTraceWorker( void* )
                             TracyLfqCommit;
                         }
 
+                        const bool wasPending = rbPos < limit[sel];
                         rbPos += hdr.size;
                         pos[sel] = rbPos;
                         if( !PrimeNext( sel, ring ) )
@@ -1745,12 +1750,13 @@ void SysTraceWorker( void* )
                             active[selPos] = active[activeNum - 1];
                             activeNum--;
                         }
+                        if( wasPending && pos[sel] >= limit[sel] ) pendingNum--;
                     }
                 }
-                for( int i=0; i<ctxBufNum; i++ )
-                {
-                    if( end[i] != 0 ) ringArray[ctxBufferIdx + i].Advance( end[i] );
-                }
+            }
+            for( int i=0; i<ctxBufNum; i++ )
+            {
+                if( pos[i] != 0 ) ringArray[ctxBufferIdx + i].Advance( pos[i] );
             }
         }
         if( !s_state.traceActive.load( std::memory_order_relaxed ) ) break;

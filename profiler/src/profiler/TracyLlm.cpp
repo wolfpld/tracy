@@ -385,6 +385,19 @@ void TracyLlm::Draw( WindowConstraints& constraints )
             ImGui::SameLine();
             if( ImGui::Button( ICON_FA_HOUSE "##bravekey" ) ) OpenWebpage( "https://brave.com/search/api/" );
 
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted( "Keenable Search API Key:" );
+            ImGui::SameLine();
+            snprintf( buf, sizeof( buf ), "%s", s_config.llmSearchKeenableApiKey.c_str() );
+            ImGui::SetNextItemWidth( ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize( ICON_FA_HOUSE ).x - ImGui::GetStyle().FramePadding.x * 2 - ImGui::GetStyle().ItemSpacing.x );
+            if( ImGui::InputTextWithHint( "##keenablekey", "Keenable API key", buf, sizeof( buf ) ) )
+            {
+                s_config.llmSearchKeenableApiKey = buf;
+                SaveConfig();
+            }
+            ImGui::SameLine();
+            if( ImGui::Button( ICON_FA_HOUSE "##keenablekey" ) ) OpenWebpage( "https://docs.keenable.ai/" );
+
             ImGui::TreePop();
         }
 

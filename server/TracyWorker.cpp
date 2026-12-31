@@ -7023,40 +7023,62 @@ void Worker::ProcessContextSwitch( const QueueContextSwitch& ev )
     if( m_data.lastTime < time ) m_data.lastTime = time;
 
     if( ev.cpu >= m_data.cpuDataCount ) m_data.cpuDataCount = ev.cpu + 1;
+
+    auto EndRegion = [this, time]( uint64_t thread, ContextSwitch& ctx, int8_t reason, int8_t state ) {
+        auto& item = ctx.v.back();
+        assert( !item.IsEndValid() );
+        assert( item.Start() <= time );
+        item.SetEnd( time );
+        item.SetReason( reason );
+        item.SetState( state );
+
+        const auto dt = time - item.Start();
+        ctx.runningTime += dt;
+
+        auto tdit = m_data.cpuThreadData.find( thread );
+        if( tdit == m_data.cpuThreadData.end() )
+        {
+            tdit = m_data.cpuThreadData.emplace( thread, CpuThreadData {} ).first;
+        }
+        tdit->second.runningRegions++;
+        tdit->second.runningTime += dt;
+    };
+
+    //TODO: It may happen that events are being dropped (for example due to breaking in the debugger, or we are simply too slow to handle the events)
+    //      If a switch out is missing, the region is ended by the next switch on the same CPU, or by the next switch in of the same thread, whichever
+    //      comes first. A switch out with no region to end is ignored.
+    //      Something could be displayed onscreen when gaps are detected at the event ringbuffer level?
     auto& cs = m_data.cpuData[ev.cpu].cs;
+    if( !cs.empty() && !cs.back().IsEndValid() )
+    {
+        auto& cx = cs.back();
+        cx.SetEnd( time );
+
+        const auto thread = m_data.externalThreadCompress.DecompressThread( cx.Thread() );
+        if( thread != ev.oldThread )
+        {
+            auto it = m_data.ctxSwitch.find( thread );
+            assert( it != m_data.ctxSwitch.end() );
+            auto& item = it->second->v.back();
+            if( !item.IsEndValid() && item.Reason() != ContextSwitchData::Wakeup && item.Cpu() == ev.cpu )
+            {
+                EndRegion( thread, *it->second, ContextSwitchData::NoState, -1 );
+            }
+        }
+    }
     if( ev.oldThread != 0 )
     {
         auto it = m_data.ctxSwitch.find( ev.oldThread );
         if( it != m_data.ctxSwitch.end() )
         {
-            auto& data = it->second->v;
-            assert( !data.empty() );
-            auto& item = data.back();
-            assert( item.Start() <= time );
-            assert( item.End() == -1 );
-            //TODO: It may happen that events are being dropped (for example due to breaking in the debugger, or we are simply too slow to handle the events)
-            //      We should handle this properly in some way, but it is unclear how. We can't even really detect it properly here other than when cpu doesn't match.
-            //      Something could be displayed onscreen when gaps are detected at the event ringbuffer level?
-            item.SetEnd( time );
-            item.SetReason( ev.oldThreadWaitReason );
-            item.SetState( ev.oldThreadState );
-
-            const auto dt = time - item.Start();
-            it->second->runningTime += dt;
-
-            auto tdit = m_data.cpuThreadData.find( ev.oldThread );
-            if( tdit == m_data.cpuThreadData.end() )
+            assert( !it->second->v.empty() );
+            auto& item = it->second->v.back();
+            if( !item.IsEndValid() && item.Start() <= time )
             {
-                tdit = m_data.cpuThreadData.emplace( ev.oldThread, CpuThreadData {} ).first;
+                // The switch in is missing, but the wake up is not.
+                if( item.Reason() == ContextSwitchData::Wakeup ) item.SetCpu( ev.cpu );
+                if( item.Cpu() == ev.cpu ) EndRegion( ev.oldThread, *it->second, ev.oldThreadWaitReason, ev.oldThreadState );
             }
-            tdit->second.runningRegions++;
-            tdit->second.runningTime += dt;
-        }
-        if( !cs.empty() )
-        {
-            auto& cx = cs.back();
-            assert( m_data.externalThreadCompress.DecompressThread( cx.Thread() ) == ev.oldThread );
-            cx.SetEnd( time );
         }
     }
     if( ev.newThread != 0 )
@@ -7080,9 +7102,10 @@ void Worker::ProcessContextSwitch( const QueueContextSwitch& ev )
         }
         else
         {
-            assert( data.empty() || (uint64_t)data.back().End() <= (uint64_t)time );
             if( !data.empty() )
             {
+                if( !data.back().IsEndValid() ) EndRegion( ev.newThread, *it->second, ContextSwitchData::NoState, -1 );
+                assert( data.back().End() <= time );
                 migration = data.back().Cpu() != ev.cpu;
             }
             item = &data.push_next();

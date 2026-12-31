@@ -382,6 +382,7 @@ static void ReplaceAll( std::string& str, std::string_view from, std::string_vie
 std::string TracyLlmTools::SearchWeb( std::string query )
 {
     NetworkCheck;
+    const std::string originalQuery = query;
     query = UrlEncode( query );
 
     if( !s_config.llmSearchBraveApiKey.empty() )
@@ -393,6 +394,12 @@ std::string TracyLlmTools::SearchWeb( std::string query )
     if( !s_config.llmSearchApiKey.empty() && !s_config.llmSearchIdentifier.empty() )
     {
         const auto result = SearchWebGoogle( query );
+        if( !result.starts_with( "Error:" ) && !result.starts_with( "No results" ) ) return result;
+    }
+
+    if( !s_config.llmSearchKeenableApiKey.empty() )
+    {
+        const auto result = SearchWebKeenable( originalQuery );
         if( !result.starts_with( "Error:" ) && !result.starts_with( "No results" ) ) return result;
     }
 
@@ -464,6 +471,70 @@ std::string TracyLlmTools::SearchWebBrave( std::string query )
     catch( const nlohmann::json::exception& e ) {}
 
     return "Error: Brave search failed";
+}
+
+std::string TracyLlmTools::SearchWebKeenable( std::string query )
+{
+    const std::string cacheKey = "keenable-search:" + query;
+    auto cached = m_webCache.find( cacheKey );
+    if( cached != m_webCache.end() ) return cached->second;
+
+    const std::string body = nlohmann::json( { { "query", query }, { "max_results", 10 } } ).dump();
+    auto curl = curl_easy_init();
+    if( !curl ) return "Error: Keenable search failed";
+
+    std::string buf;
+    const std::string keyHeader = "X-API-Key: " + s_config.llmSearchKeenableApiKey;
+    struct curl_slist* headerList = nullptr;
+    headerList = curl_slist_append( headerList, "Content-Type: application/json" );
+    headerList = curl_slist_append( headerList, keyHeader.c_str() );
+
+    curl_easy_setopt( curl, CURLOPT_NOSIGNAL, 1L );
+    curl_easy_setopt( curl, CURLOPT_URL, "https://api.keenable.ai/v1/search" );
+    curl_easy_setopt( curl, CURLOPT_CA_CACHE_TIMEOUT, 604800L );
+    curl_easy_setopt( curl, CURLOPT_FOLLOWLOCATION, 0L );
+    curl_easy_setopt( curl, CURLOPT_TIMEOUT, 10L );
+    curl_easy_setopt( curl, CURLOPT_WRITEFUNCTION, WriteFn );
+    curl_easy_setopt( curl, CURLOPT_WRITEDATA, &buf );
+    curl_easy_setopt( curl, CURLOPT_USERAGENT, s_config.llmUserAgent.c_str() );
+    curl_easy_setopt( curl, CURLOPT_HTTPHEADER, headerList );
+    curl_easy_setopt( curl, CURLOPT_POST, 1L );
+    curl_easy_setopt( curl, CURLOPT_POSTFIELDS, body.c_str() );
+    curl_easy_setopt( curl, CURLOPT_POSTFIELDSIZE, long( body.size() ) );
+
+    const auto res = curl_easy_perform( curl );
+    int64_t httpCode = 0;
+    curl_easy_getinfo( curl, CURLINFO_RESPONSE_CODE, &httpCode );
+    curl_slist_free_all( headerList );
+    curl_easy_cleanup( curl );
+
+    if( res != CURLE_OK || httpCode != 200 ) return "Error: Keenable search failed";
+
+    std::string output = "Error: Keenable search failed";
+    try
+    {
+        const auto json = nlohmann::json::parse( buf );
+        if( json.contains( "results" ) && json["results"].is_array() )
+        {
+            auto results = nlohmann::json::array();
+            for( const auto& item : json["results"] )
+            {
+                if( !item.is_object() || !item.contains( "url" ) || !item["url"].is_string() ) continue;
+                const auto str = [&item]( const char* key ) -> std::string {
+                    return item.contains( key ) && item[key].is_string() ? RemoveNewline( item[key].get<std::string>() ) : std::string();
+                };
+                results.push_back( {
+                    { "title", str( "title" ) },
+                    { "preview", str( "snippet" ) },
+                    { "url", str( "url" ) }
+                } );
+            }
+            output = results.empty() ? "No results found" : results.dump( -1, ' ', false, nlohmann::json::error_handler_t::replace );
+            m_webCache.emplace( cacheKey, output );
+        }
+    }
+    catch( const nlohmann::json::exception& e ) {}
+    return output;
 }
 
 std::string TracyLlmTools::SearchWebDuckDuckGo( std::string query )

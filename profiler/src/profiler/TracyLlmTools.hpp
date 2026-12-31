@@ -42,6 +42,7 @@ private:
     std::string SearchWeb( std::string query );
     std::string SearchWebGoogle( std::string query );
     std::string SearchWebBrave( std::string query );
+    std::string SearchWebKeenable( std::string query );
     std::string SearchWebDuckDuckGo( std::string query );
     std::string GetWebpage( const std::string& url );
     std::string SearchManual( const std::string& query );

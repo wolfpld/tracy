@@ -33,6 +33,7 @@ static void print_usage_exit( int e )
     fprintf( stderr, "  -V, --version              Show version information\n" );
     fprintf( stderr, "  -f, --filter arg           Filter zone names (default: "
                      ")\n" );
+    fprintf( stderr, "  -T, --trace-time           Report the start, end and elapsed time of the trace in nanoseconds\n" );
     fprintf( stderr, "  -F, --frames               Report frame statistics, one row per frame set\n" );
     fprintf( stderr, "  -S, --sections             Add per-section frame statistics (only with -F)\n" );
     fprintf( stderr, "  -s, --sep arg              CSV separator (default: ,)\n" );
@@ -58,6 +59,7 @@ struct Args
     bool show_gpu;
     bool unwrapMessages;
     bool plot;
+    bool trace_time;
     bool frames;
     bool sections;
     int truncated_mean_percentile;
@@ -67,12 +69,13 @@ static Args parse_args( int argc, char** argv )
 {
     if( argc == 1 ) print_usage_exit( 1 );
 
-    Args args = { "", ",", "", false, false, false, false, false, false, false, false, 0 };
+    Args args = { "", ",", "", false, false, false, false, false, false, false, false, false, 0 };
 
     struct option long_opts[] = {
         { "help", no_argument, nullptr, 'h' },
         { "version", no_argument, nullptr, 'V' },
         { "filter", required_argument, nullptr, 'f' },
+        { "trace-time", no_argument, nullptr, 'T' },
         { "frames", no_argument, nullptr, 'F' },
         { "sections", no_argument, nullptr, 'S' },
         { "sep", required_argument, nullptr, 's' },
@@ -87,7 +90,7 @@ static Args parse_args( int argc, char** argv )
     };
 
     int c;
-    while( ( c = getopt_long( argc, argv, "hf:FSs:t:ceugmpV", long_opts, nullptr ) ) != -1 )
+    while( ( c = getopt_long( argc, argv, "hf:TFSs:t:ceugmpV", long_opts, nullptr ) ) != -1 )
     {
         switch( c )
         {
@@ -99,6 +102,9 @@ static Args parse_args( int argc, char** argv )
             exit( 0 );
         case 'f':
             args.filter = optarg;
+            break;
+        case 'T':
+            args.trace_time = true;
             break;
         case 'F':
             args.frames = true;
@@ -286,6 +292,17 @@ int main( int argc, char** argv )
     }
 
     auto worker = tracy::Worker( *f );
+
+    if( args.trace_time )
+    {
+        const auto start = worker.GetFirstTime();
+        const auto end = worker.GetLastTime();
+        const std::vector<const char*> columns { "start_ns", "end_ns", "elapsed_ns" };
+        const std::vector<std::string> values { std::to_string( start ), std::to_string( end ), std::to_string( end - start ) };
+        printf( "%s\n", join( columns, args.separator ).c_str() );
+        printf( "%s\n", join( values, args.separator ).c_str() );
+        return 0;
+    }
 
     if( args.unwrapMessages )
     {

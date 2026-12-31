@@ -3,9 +3,11 @@
 #endif
 
 #include <algorithm>
+#include <iomanip>
 #include <map>
 #include <sstream>
 #include <string>
+#include <string_view>
 
 #include <assert.h>
 #include <ctype.h>
@@ -174,7 +176,17 @@ static std::string join( const T& v, const char* sep )
         {
             s << sep;
         }
-        s << i;
+        const std::string_view field = i;
+        if( field.find_first_of( "\"\r\n" ) != std::string_view::npos ||
+            ( *sep && field.find( sep ) != std::string_view::npos ) )
+        {
+            // CSV escapes embedded quotes by doubling them.
+            s << std::quoted( field, '"', '"' );
+        }
+        else
+        {
+            s << field;
+        }
     }
     return s.str();
 }

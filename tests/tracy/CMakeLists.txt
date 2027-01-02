@@ -29,6 +29,9 @@ target_link_libraries(tracy-test TracyClient)
 if(TRACY_ENABLE AND NOT TRACY_DEMANGLE)
   add_executable(tracy-test-gpu-calibration gpu_calibration.c)
   target_link_libraries(tracy-test-gpu-calibration TracyClient)
+
+  add_executable(tracy-test-opengl-clock-anchor opengl_clock_anchor.cpp)
+  target_link_libraries(tracy-test-opengl-clock-anchor TracyClient)
 endif()
 
 # Lua support (optional)

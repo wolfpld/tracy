@@ -155,19 +155,18 @@ public:
         }
         TRACY_ASSERT( bits > 0 );
 
-        int64_t tgpu;
-        glGetInteger64v( GL_TIMESTAMP, &tgpu );
-        int64_t tcpu = Profiler::GetTime();
-
-#ifdef TRACY_OPENGL_AUTO_CALIBRATION
-        // The anchor above is never refreshed; advertise calibration and emit periodic
-        // GpuCalibration events to correct CPU/GPU drift (see Recalibrate). Opt-in,
-        // because Recalibrate() calls glGetInteger64v( GL_TIMESTAMP ), which forces a
-        // CPU/GPU sync.
-        m_prevCalibration = GetHostTimeNs();
-#endif
-
         glGenQueries( QueryCount, m_query );
+
+        int64_t tgpu = 0;
+        int64_t tcpu = 0;
+#ifdef TRACY_OPENGL_AUTO_CALIBRATION
+        // The anchor is otherwise never refreshed; advertise calibration and emit periodic
+        // GpuCalibration events to correct CPU/GPU drift (see Recalibrate). Opt-in,
+        // because Recalibrate() forces a CPU/GPU sync.
+        SampleClockAnchor( tgpu, tcpu, m_prevCalibration );
+#else
+        SampleClockAnchor( tgpu, tcpu );
+#endif
 
         const float period = 1.f;
         const auto thread = GetThreadHandle();
@@ -287,7 +286,7 @@ private:
                 glGetQueryObjectiv( m_query[queryId], GL_QUERY_RESULT_AVAILABLE, &available );
                 if( available == GL_FALSE ) return false;
             }
-            uint64_t time;
+            uint64_t time = 0;
             glGetQueryObjectui64v( m_query[queryId], GL_QUERY_RESULT, &time );
             timestamp = time;
         }
@@ -302,20 +301,97 @@ private:
         return std::chrono::duration_cast<std::chrono::nanoseconds>(
             std::chrono::steady_clock::now().time_since_epoch() ).count();
     }
+#endif
 
-    // OpenGL has no atomic CPU+GPU timestamp query, so sample back-to-back; the
+    // Sample a matched (GPU, CPU) clock anchor. Prefers the synchronous GL_TIMESTAMP
+    // getter and falls back to completed timestamp queries when the getter returns 0
+    // (as on some OpenGL ES drivers, e.g. Adreno), reusing the next free slot in m_query
+    // without advancing m_head or m_tail.
+    bool SampleClockAnchor( int64_t& tgpu, int64_t& tcpu
+#ifdef TRACY_OPENGL_AUTO_CALIBRATION
+        , int64_t& hostTime
+#endif
+    )
+    {
+        tgpu = 0;
+        glGetInteger64v( GL_TIMESTAMP, &tgpu );
+        tcpu = Profiler::GetTime();
+#ifdef TRACY_OPENGL_AUTO_CALIBRATION
+        hostTime = GetHostTimeNs();
+#endif
+        if( tgpu != 0 ) return true;
+
+        constexpr int AnchorSampleCount = 8;
+        bool haveBest = false;
+        int64_t bestWidth = 0;
+        int64_t bestGpu = 0;
+        int64_t bestCpu = 0;
+#ifdef TRACY_OPENGL_AUTO_CALIBRATION
+        int64_t bestHost = 0;
+#endif
+
+        const unsigned int queryId = m_head;
+        const unsigned int queryObj = m_query[queryId];
+        for( int i = 0; i < AnchorSampleCount; i++ )
+        {
+#ifdef TRACY_OPENGL_AUTO_CALIBRATION
+            const int64_t hostBefore = GetHostTimeNs();
+#endif
+            const int64_t cpuBefore = Profiler::GetTime();
+            glQueryCounter( queryObj, GL_TIMESTAMP );
+            uint64_t sampleGpu = 0;
+            GetTimestamp( sampleGpu, queryId, true );
+            const int64_t cpuAfter = Profiler::GetTime();
+#ifdef TRACY_OPENGL_AUTO_CALIBRATION
+            const int64_t hostAfter = GetHostTimeNs();
+#endif
+
+            if( sampleGpu == 0 || cpuAfter < cpuBefore ) continue;
+            const int64_t width = cpuAfter - cpuBefore;
+            if( !haveBest || width < bestWidth )
+            {
+                haveBest = true;
+                bestWidth = width;
+                bestGpu = (int64_t)sampleGpu;
+                bestCpu = cpuBefore + ( width / 2 );
+#ifdef TRACY_OPENGL_AUTO_CALIBRATION
+                bestHost = hostAfter >= hostBefore ? hostBefore + ( ( hostAfter - hostBefore ) / 2 ) : hostAfter;
+#endif
+            }
+        }
+
+        if( !haveBest ) return false;
+
+        tgpu = bestGpu;
+        tcpu = bestCpu;
+#ifdef TRACY_OPENGL_AUTO_CALIBRATION
+        hostTime = bestHost;
+#endif
+        return true;
+    }
+
+#ifdef TRACY_OPENGL_AUTO_CALIBRATION
+    // OpenGL has no atomic CPU+GPU timestamp query, so sample back-to-back (or fall
+    // back to completed timestamp queries when the synchronous getter returns 0); the
     // gap is negligible against the recalibration interval below. Note this forces
     // a CPU/GPU sync, which is why the whole path is opt-in (TRACY_OPENGL_AUTO_CALIBRATION).
     tracy_force_inline void Recalibrate()
     {
         const int64_t hostNow = GetHostTimeNs();
-        const int64_t delta = hostNow - m_prevCalibration;
-        if( delta < 1000ll * 1000 * 1000 ) return; // throttle: ~once per second
+        if( hostNow - m_prevCalibration < 1000ll * 1000 * 1000 ) return; // throttle: ~once per second
 
-        int64_t tgpu;
-        glGetInteger64v( GL_TIMESTAMP, &tgpu );
-        const int64_t refCpu = Profiler::GetTime();
-        m_prevCalibration = hostNow;
+        int64_t tgpu = 0;
+        int64_t refCpu = 0;
+        int64_t sampleHost = hostNow;
+        if( !SampleClockAnchor( tgpu, refCpu, sampleHost ) )
+        {
+            m_prevCalibration = hostNow;
+            return;
+        }
+
+        const int64_t delta = sampleHost - m_prevCalibration;
+        m_prevCalibration = sampleHost;
+        if( delta <= 0 ) return;
 
         TracyLfqPrepare( QueueType::GpuCalibration );
         MemWrite( &item->gpuCalibration.gpuTime, tgpu );
